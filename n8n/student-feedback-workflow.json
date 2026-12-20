@@ -1,0 +1,333 @@
+{
+  "name": "Student Feedback Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "student-feedback",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "96ace212-d1dd-4397-b357-1a58ee464108",
+      "name": "Webhook",
+      "webhookId": "621dcd5e-4f67-419a-a55f-e9232835d5f0"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get feedback from the Webhook\nconst data = $json.body ?? $json ?? {};\n\n// Store validation errors\nconst errors = [];\n\n// Clean incoming data\nconst cleanText = (value) =>\n  typeof value === \"string\" ? value.trim() : \"\";\n\nconst studentName = cleanText(data.studentName);\nconst email = cleanText(data.email);\nconst course = cleanText(data.course);\nconst rating = Number(data.rating);\nconst feedback = cleanText(data.feedback);\n\n// Validate student name\nif (studentName.length < 3) {\n  errors.push(\"Invalid student name\");\n}\n\n// Validate email address\nconst emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nif (!emailPattern.test(email)) {\n  errors.push(\"Invalid email address\");\n}\n\n// Validate course\nif (!course) {\n  errors.push(\"Course name is required\");\n}\n\n// Validate rating\nif (!Number.isInteger(rating) || rating < 1 || rating > 5) {\n  errors.push(\"Rating must be between 1 and 5\");\n}\n\n// Validate feedback\nif (feedback.length < 10) {\n  errors.push(\"Feedback must contain at least 10 characters\");\n}\n\n// Return validation results\nreturn {\n  json: {\n    studentName,\n    email,\n    course,\n    rating,\n    feedback,\n    submittedAt: new Date().toISOString(),\n    isValid: errors.length === 0,\n    errors: errors\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "id": "7773f329-6e2f-43bb-95bf-423640a9d7e2",
+      "name": "Validate Feedback"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2a7a2f68-a9a0-45fb-93db-d07120813a55",
+              "leftValue": "={{ $json.isValid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        440,
+        0
+      ],
+      "id": "c8f4b59b-e7c6-4187-9402-6a8af24f9074",
+      "name": "Feedback Valid?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cea1edb1-9c42-4648-82be-f8dbb1cf0aa6",
+              "leftValue": "={{ $json.rating }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        660,
+        -80
+      ],
+      "id": "76266e09-e6f3-4cb0-880a-52d860a8ee54",
+      "name": "Check Rating"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6a1a847a-9a88-44da-8cb6-268d26545c00",
+              "name": "status",
+              "value": "Needs Attention",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        -180
+      ],
+      "id": "b594ff26-097d-4e20-9590-752c64c8301e",
+      "name": "Needs Attention"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0e5b6cf-d285-4457-bc19-629b25e020e2",
+              "name": "status",
+              "value": "Positive Feedback",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        20
+      ],
+      "id": "5e130221-f8d5-4ee0-a84f-5694abac90d7",
+      "name": "Positive Feedback"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "resource": "document",
+        "operation": "create",
+        "projectId": "student-feedback-automat-afa46",
+        "database": "(default)",
+        "collection": "feedback",
+        "documentId": "",
+        "columns": "studentName, email, course, rating, feedback, status, submittedAt",
+        "simple": true
+      },
+      "type": "n8n-nodes-base.googleFirebaseCloudFirestore",
+      "typeVersion": 1.2,
+      "position": [
+        1100,
+        -80
+      ],
+      "id": "f87b95cd-5507-4082-a6a2-c82cae409e21",
+      "name": "Save to Firestore"
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "mohatox5m@gmail.com",
+        "toEmail": "={{ $('Validate Feedback').item.json.email }}",
+        "subject": "Thank you for your feedback",
+        "emailFormat": "text",
+        "text": "=Thank you for your feedback, {{ $('Validate Feedback').item.json.studentName }}! Your response has been received successfully.",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1320,
+        -80
+      ],
+      "id": "c3a91d2e-7b54-4f18-9c0a-2e8f6d1b4a77",
+      "name": "Send thank you email",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{\n  \"success\": true,\n  \"message\": \"Thank you for your feedback! Your response has been received successfully.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1540,
+        -80
+      ],
+      "id": "a18e4c90-2d67-4b31-8f55-91c0e7a2d643",
+      "name": "Respond Success"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { success: false, message: 'Feedback could not be accepted. Please check the submitted fields and try again.', errors: $json.errors } }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        660,
+        180
+      ],
+      "id": "b27f5d01-3e78-4c42-9066-a2d1f8b3e754",
+      "name": "Respond Invalid"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Feedback": {
+      "main": [
+        [
+          {
+            "node": "Feedback Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feedback Valid?": {
+      "main": [
+        [
+          {
+            "node": "Check Rating",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Invalid",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Rating": {
+      "main": [
+        [
+          {
+            "node": "Needs Attention",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Positive Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Attention": {
+      "main": [
+        [
+          {
+            "node": "Save to Firestore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Positive Feedback": {
+      "main": [
+        [
+          {
+            "node": "Save to Firestore",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Firestore": {
+      "main": [
+        [
+          {
+            "node": "Respond Success",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send thank you email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

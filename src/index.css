@@ -11,6 +11,7 @@ body,
 
 body {
   font-family: "Segoe UI", system-ui, sans-serif;
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #0b1120;
+  color: #e2e8f0;
+  color-scheme: dark;
 }

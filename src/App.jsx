@@ -261,7 +261,7 @@ function handleChange(event) {
                     color={
                       star <= (hover || rating)
                         ? "#f59e0b"
-                        : "#cbd5e1"
+                        : "#475569"
                     }
                     fill={
                       star <= (hover || rating)
